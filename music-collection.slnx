@@ -2,5 +2,5 @@
   <Configurations>
     <Platform Name="x64" />
   </Configurations>
-  <Project Path="music-collection/music-collection.vcxproj" />
+  <Project Path="music-collection/music-collection.vcxproj" Id="b8a20155-ddcc-447e-8243-0cd80fdce80f" />
 </Solution>
