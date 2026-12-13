@@ -1,27 +1,28 @@
 #include <QApplication>
-#include <QDebug>
+#include "logger.h"
 #include "database.h"
 #include "mainwindow.h"
+#include "platform.h"
 
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
-
-    // Настройки для QStandardPaths (где будет храниться БД)
     app.setApplicationName("MusicCollection");
     app.setOrganizationName("PIJ-b-o-24-1");
 
-    // Инициализация базы данных
-    if (!Database::init()) {
-        qCritical() << "Критическая ошибка: не удалось открыть базу данных!";
+    Logger::install();                         // ЛР16
+    qInfo() << "[APP] старт на" << Platform::platformName();
+
+    if (!Database::init()) {                   // ЛР11
+        qCritical() << "[APP] БД не открыта";
         return 1;
     }
 
     MainWindow w;
     w.show();
 
-    int result = app.exec();
-
+    const int rc = app.exec();
     Database::close();
-    return result;
+    Logger::cleanup();
+    return rc;
 }

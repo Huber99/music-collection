@@ -1,3 +1,4 @@
+// database.cpp
 #include "database.h"
 #include <QStandardPaths>
 #include <QDir>
@@ -9,14 +10,14 @@
 QString Database::dbPath() {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
-    return dir + "/music.db";
+    return dir + QDir::separator() + "music.db";
 }
 
 bool Database::init() {
     QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE");
     db.setDatabaseName(dbPath());
     if (!db.open()) {
-        qCritical() << "DB open failed:" << db.lastError().text();
+        qCritical() << "[DB] не открыта:" << db.lastError().text();
         return false;
     }
     QSqlQuery q;
@@ -27,12 +28,11 @@ bool Database::init() {
         "album TEXT,"
         "genre TEXT,"
         "year INTEGER,"
-        "rating INTEGER DEFAULT 0"
-        ")")) {
-        qCritical() << "Table creation failed:" << q.lastError().text();
+        "rating INTEGER DEFAULT 0)")) {
+        qCritical() << "[DB] таблица не создана:" << q.lastError().text();
         return false;
     }
-    qDebug() << "[DB] Инициализирована:" << dbPath();
+    qInfo() << "[DB] инициализирована:" << dbPath();
     return true;
 }
 

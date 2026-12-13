@@ -63,6 +63,24 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
   </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Qt\6.9.1\6.8.3\msvc2022_64\include\QtNetwork</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>Qt6Networkd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:\Qt\6.9.1\6.8.3\msvc2022_64\lib</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>C:\Qt\6.9.1\6.8.3\msvc2022_64\include\QtNetwork</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>Qt6Network.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>C:\Qt\6.9.1\6.8.3\msvc2022_64\lib</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
     <ClCompile>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -92,9 +110,18 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="apiclient.cpp" />
+    <ClCompile Include="digitfilter.cpp" />
     <ClCompile Include="exporter.cpp" />
+    <ClCompile Include="importworker.cpp" />
+    <ClCompile Include="logger.cpp" />
+    <ClCompile Include="notification.cpp" />
+    <ClCompile Include="platform.cpp" />
+    <ClCompile Include="statswidget.cpp" />
+    <ClCompile Include="trackdelegate.cpp" />
     <ClCompile Include="trackdialog.cpp" />
     <ClCompile Include="trackmodel.cpp" />
+    <ClCompile Include="udpsync.cpp" />
     <QtRcc Include="musiccollection.qrc" />
     <QtMoc Include="mainwindow.h" />
     <ClCompile Include="database.cpp" />
@@ -107,8 +134,17 @@
     <Text Include="CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
+    <QtMoc Include="apiclient.h" />
     <ClInclude Include="database.h" />
+    <QtMoc Include="digitfilter.h" />
     <ClInclude Include="exporter.h" />
+    <QtMoc Include="importworker.h" />
+    <ClInclude Include="logger.h" />
+    <QtMoc Include="notification.h" />
+    <ClInclude Include="platform.h" />
+    <QtMoc Include="statswidget.h" />
+    <ClInclude Include="trackdelegate.h" />
+    <QtMoc Include="udpsync.h" />
     <QtMoc Include="trackdialog.h" />
     <QtMoc Include="trackmodel.h" />
   </ItemGroup>
