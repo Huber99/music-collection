@@ -42,15 +42,11 @@
 4. Запуск — F5.
 
 ### CMake (Windows/Linux)
-```bash
 cmake -B build -DCMAKE_PREFIX_PATH="путь/к/Qt/6.8.3/msvc2022_64"
 cmake --build build --config Release
 
----
 
-## 2. `docs/user-guide.md` — руководство пользователя
-
-```markdown
+### Руководство пользователя
 
 ## Запуск
 
@@ -114,7 +110,7 @@ cmake --build build --config Release
 | Ctrl+S | Экспорт JSON |
 
 
-# Руководство разработчика
+### Руководство разработчика
 
 ## Архитектура
 
