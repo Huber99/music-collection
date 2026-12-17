@@ -46,7 +46,7 @@ cmake -B build -DCMAKE_PREFIX_PATH="путь/к/Qt/6.8.3/msvc2022_64"
 cmake --build build --config Release
 
 
-### Руководство пользователя
+# Руководство пользователя
 
 ## Запуск
 
@@ -110,7 +110,7 @@ cmake --build build --config Release
 | Ctrl+S | Экспорт JSON |
 
 
-### Руководство разработчика
+# Руководство разработчика
 
 ## Архитектура
 
