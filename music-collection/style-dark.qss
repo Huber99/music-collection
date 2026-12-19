@@ -1,0 +1,10 @@
+QMainWindow, QWidget { background: #1e1e1e; color: #e0e0e0; }
+QTableView { background: #252526; alternate-background-color: #2d2d30;
+             gridline-color: #3e3e42; selection-background-color: #094771; }
+QLineEdit, QComboBox, QSpinBox { background: #2d2d30;
+             border: 1px solid #3e3e42; padding: 3px; color: #e0e0e0; }
+QToolBar { background: #2d2d30; }
+QStatusBar { background: #007acc; color: white; }
+QMenuBar { background: #2d2d30; color: #e0e0e0; }
+QMenu { background: #2d2d30; color: #e0e0e0; }
+QPushButton { background: #3e3e42; color: #e0e0e0; padding: 5px; }

@@ -10,10 +10,10 @@ int main(int argc, char* argv[])
     app.setApplicationName("MusicCollection");
     app.setOrganizationName("PIJ-b-o-24-1");
 
-    Logger::install();                         // ЛР16
+    Logger::install();
     qInfo() << "[APP] старт на" << Platform::platformName();
 
-    if (!Database::init()) {                   // ЛР11
+    if (!Database::init()) {
         qCritical() << "[APP] БД не открыта";
         return 1;
     }

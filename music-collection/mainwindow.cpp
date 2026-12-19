@@ -9,6 +9,7 @@
 #include "apiclient.h"
 #include "platform.h"
 #include "notification.h"
+#include "constants.h"
 
 #include <QTableView>
 #include <QLineEdit>
@@ -34,12 +35,37 @@
 #include <QThread>
 #include <QDebug>
 #include <QStandardPaths>
+#include <QFile>
+#include <QDir>
+#include <QMap>
+#include <QHostAddress>
 
 MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent), m_model(nullptr), m_view(nullptr),
-    m_search(nullptr), m_genreFilter(nullptr), m_statusLabel(nullptr),
-    m_progress(nullptr), m_stats(nullptr), m_autoSaveTimer(nullptr),
-    m_udp(nullptr), m_api(nullptr), m_importThread(nullptr)
+    : QMainWindow(parent)
+    , m_model(nullptr)
+    , m_service(nullptr)
+    , m_view(nullptr)
+    , m_search(nullptr)
+    , m_genreFilter(nullptr)
+    , m_statusLabel(nullptr)
+    , m_progress(nullptr)
+    , m_stats(nullptr)
+    , m_autoSaveTimer(nullptr)
+    , m_udp(nullptr)
+    , m_api(nullptr)
+    , m_importThread(nullptr)
+    , m_actAdd(nullptr)
+    , m_actEdit(nullptr)
+    , m_actDelete(nullptr)
+    , m_actExportJson(nullptr)
+    , m_actImportJson(nullptr)
+    , m_actExportXml(nullptr)
+    , m_actImportXml(nullptr)
+    , m_actImportAsync(nullptr)
+    , m_actTheme(nullptr)
+    , m_actAbout(nullptr)
+    , m_actFetchArtist(nullptr)
+    , m_actSendUdp(nullptr)
 {
     setupUi();
     setupMenus();
@@ -47,15 +73,13 @@ MainWindow::MainWindow(QWidget* parent)
     setupTray();
     loadSettings();
 
-    // ЛР3: таймер автосохранения
     m_autoSaveTimer = new QTimer(this);
-    m_autoSaveTimer->setInterval(60'000);
+    m_autoSaveTimer->setInterval(Const::AUTOSAVE_INTERVAL_MS);
     connect(m_autoSaveTimer, &QTimer::timeout, this, &MainWindow::onAutoSave);
     m_autoSaveTimer->start();
 
-    // ЛР12: UDP-синхронизация
     m_udp = new UdpSync(this);
-    m_udp->start(45454);
+    m_udp->start(Const::UDP_PORT);
     connect(m_udp, &UdpSync::messageReceived, this,
         [this](const QString& text, const QHostAddress& from) {
             qInfo() << "[UDP] от" << from.toString() << ":" << text;
@@ -65,18 +89,16 @@ MainWindow::MainWindow(QWidget* parent)
             n->popup();
         });
 
-    // ЛР13: HTTP-клиент
     m_api = new ApiClient(this);
     connect(m_api, &ApiClient::dataReady, this,
         [this](const QString& info) {
-            statusBar()->showMessage("API: " + info, 5000);
+            statusBar()->showMessage("API: " + info, Const::STATUS_TIMEOUT_MS);
         });
     connect(m_api, &ApiClient::errorOccurred, this,
         [this](const QString& e) {
-            statusBar()->showMessage("API ошибка: " + e, 5000);
+            statusBar()->showMessage("API ошибка: " + e, Const::STATUS_TIMEOUT_MS);
         });
 
-    // ЛР3: лямбда-слоты для обновления статуса
     connect(m_model, &TrackModel::dataChanged, this, [this] { refreshStatus(); });
     connect(m_model, &TrackModel::rowsInserted, this, [this] { refreshStatus(); });
     connect(m_model, &TrackModel::rowsRemoved, this, [this] { refreshStatus(); });
@@ -86,22 +108,23 @@ MainWindow::MainWindow(QWidget* parent)
     qInfo() << "[INIT] MainWindow создан на платформе" << Platform::platformName();
 }
 
-MainWindow::~MainWindow() {
+MainWindow::~MainWindow()
+{
     Platform::cleanup();
     qInfo() << "[DESTROY] MainWindow";
 }
 
 void MainWindow::setupUi()
 {
-    setWindowTitle(QStringLiteral("Музыкальная коллекция — v1.0 (%1)").arg(Platform::platformName()));
-    resize(1000, 650);
+    setWindowTitle(QStringLiteral("Музыкальная коллекция — v1.0 (%1)")
+        .arg(Platform::platformName()));
+    resize(Const::WINDOW_MIN_W, Const::WINDOW_MIN_H);
 
     auto* central = new QWidget(this);
     auto* root = new QVBoxLayout(central);
     root->setContentsMargins(12, 12, 12, 12);
     root->setSpacing(8);
 
-    // Панель поиска и фильтра
     auto* searchRow = new QHBoxLayout();
 
     m_search = new QLineEdit(central);
@@ -119,12 +142,11 @@ void MainWindow::setupUi()
     searchRow->addWidget(m_genreFilter);
     root->addLayout(searchRow);
 
-    // Модель и таблица
     m_model = new TrackModel(this);
 
     m_view = new QTableView(central);
     m_view->setModel(m_model);
-    m_view->setItemDelegate(new TrackDelegate(m_view));   // ЛР5: делегат
+    m_view->setItemDelegate(new TrackDelegate(m_view));
     m_view->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_view->setSelectionMode(QAbstractItemView::SingleSelection);
     m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
@@ -132,26 +154,22 @@ void MainWindow::setupUi()
     m_view->horizontalHeader()->setStretchLastSection(true);
     m_view->verticalHeader()->setVisible(false);
     m_view->setAlternatingRowColors(true);
-    m_view->setColumnHidden(0, true);   // скрыть ID
+    m_view->setColumnHidden(0, true);
     root->addWidget(m_view, 1);
 
-    // Прогресс-бар для фонового импорта (ЛР15)
     m_progress = new QProgressBar(central);
     m_progress->setVisible(false);
     root->addWidget(m_progress);
 
-    // Статистика (ЛР6: QPainter)
     m_stats = new StatsWidget(central);
     m_stats->setMaximumHeight(180);
     root->addWidget(m_stats);
 
-    // Статус-бар
     m_statusLabel = new QLabel(this);
     statusBar()->addPermanentWidget(m_statusLabel);
 
     setCentralWidget(central);
 
-    // Сигналы фильтрации
     connect(m_search, &QLineEdit::textChanged, this, &MainWindow::onApplyFilter);
     connect(m_genreFilter, QOverload<int>::of(&QComboBox::currentIndexChanged),
         this, &MainWindow::onApplyFilter);
@@ -159,17 +177,16 @@ void MainWindow::setupUi()
 
 void MainWindow::setupMenus()
 {
-    // Файл
     auto* fileMenu = menuBar()->addMenu("&Файл");
     m_actExportJson = fileMenu->addAction("Экспорт в JSON…", this, &MainWindow::onExportJson);
     m_actExportJson->setShortcut(QKeySequence::Save);
     m_actImportJson = fileMenu->addAction("Импорт из JSON…", this, &MainWindow::onImportJson);
     m_actExportXml = fileMenu->addAction("Экспорт в XML…", this, &MainWindow::onExportXml);
+    m_actImportXml = fileMenu->addAction("Импорт из XML…", this, &MainWindow::onImportXml);
     m_actImportAsync = fileMenu->addAction("Фоновый импорт JSON…", this, &MainWindow::onImportAsync);
     fileMenu->addSeparator();
     fileMenu->addAction("Выход", QKeySequence::Quit, this, &QWidget::close);
 
-    // Правка
     auto* editMenu = menuBar()->addMenu("&Правка");
     m_actAdd = editMenu->addAction("Добавить трек…", this, &MainWindow::onAdd);
     m_actAdd->setShortcut(QKeySequence::New);
@@ -177,18 +194,15 @@ void MainWindow::setupMenus()
     m_actDelete = editMenu->addAction("Удалить", this, &MainWindow::onDelete);
     m_actDelete->setShortcut(QKeySequence::Delete);
     editMenu->addSeparator();
-    auto* actSearch = editMenu->addAction("Поиск (Ctrl+F)", QKeySequence::Find, this, &MainWindow::onFocusSearch);
+    editMenu->addAction("Поиск (Ctrl+F)", QKeySequence::Find, this, &MainWindow::onFocusSearch);
 
-    // Вид
     auto* viewMenu = menuBar()->addMenu("&Вид");
     m_actTheme = viewMenu->addAction("Тёмная тема", this, &MainWindow::onToggleTheme);
 
-    // Сеть
     auto* netMenu = menuBar()->addMenu("&Сеть");
     m_actFetchArtist = netMenu->addAction("Запросить инфо об исполнителе (API)…", this, &MainWindow::onFetchArtist);
     m_actSendUdp = netMenu->addAction("Отправить трек по UDP…", this, &MainWindow::onSendUdp);
 
-    // Справка
     auto* helpMenu = menuBar()->addMenu("&Справка");
     m_actAbout = helpMenu->addAction("О программе…", this, &MainWindow::onAbout);
 }
@@ -215,6 +229,23 @@ void MainWindow::setupTray()
     Platform::initTray(this);
 }
 
+void MainWindow::writeDialogToModel(int row, const TrackDialog& dlg)
+{
+    m_model->setData(m_model->index(row, 1), dlg.title());
+    m_model->setData(m_model->index(row, 2), dlg.artist());
+    m_model->setData(m_model->index(row, 3), dlg.album());
+    m_model->setData(m_model->index(row, 4), dlg.genre());
+    m_model->setData(m_model->index(row, 5), dlg.year());
+    m_model->setData(m_model->index(row, 6), dlg.rating());
+}
+
+QString MainWindow::chooseFile(bool save, const QString& filter)
+{
+    return save
+        ? QFileDialog::getSaveFileName(this, "Сохранить", QString(), filter)
+        : QFileDialog::getOpenFileName(this, "Открыть", QString(), filter);
+}
+
 void MainWindow::onAdd()
 {
     TrackDialog dlg(this);
@@ -222,12 +253,7 @@ void MainWindow::onAdd()
 
     const int row = m_model->rowCount();
     m_model->insertRow(row);
-    m_model->setData(m_model->index(row, 1), dlg.title());
-    m_model->setData(m_model->index(row, 2), dlg.artist());
-    m_model->setData(m_model->index(row, 3), dlg.album());
-    m_model->setData(m_model->index(row, 4), dlg.genre());
-    m_model->setData(m_model->index(row, 5), dlg.year());
-    m_model->setData(m_model->index(row, 6), dlg.rating());
+    writeDialogToModel(row, dlg);
 
     if (!m_model->submitAll()) {
         QMessageBox::warning(this, "Ошибка БД", m_model->lastError().text());
@@ -257,12 +283,7 @@ void MainWindow::onEdit()
 
     if (dlg.exec() != QDialog::Accepted) return;
 
-    m_model->setData(m_model->index(row, 1), dlg.title());
-    m_model->setData(m_model->index(row, 2), dlg.artist());
-    m_model->setData(m_model->index(row, 3), dlg.album());
-    m_model->setData(m_model->index(row, 4), dlg.genre());
-    m_model->setData(m_model->index(row, 5), dlg.year());
-    m_model->setData(m_model->index(row, 6), dlg.rating());
+    writeDialogToModel(row, dlg);
 
     if (!m_model->submitAll()) {
         QMessageBox::warning(this, "Ошибка БД", m_model->lastError().text());
@@ -296,12 +317,11 @@ void MainWindow::onDelete()
 
 void MainWindow::onExportJson()
 {
-    const QString path = QFileDialog::getSaveFileName(
-        this, "Экспорт в JSON", "music-collection.json", "JSON (*.json)");
+    const QString path = chooseFile(true, "JSON (*.json)");
     if (path.isEmpty()) return;
 
     if (Exporter::toJson(m_model, path)) {
-        statusBar()->showMessage("Экспортировано: " + path, 3000);
+        statusBar()->showMessage("Экспортировано: " + path, Const::STATUS_TIMEOUT_MS);
         qInfo() << "[EXPORT] JSON:" << path;
     }
     else {
@@ -311,12 +331,11 @@ void MainWindow::onExportJson()
 
 void MainWindow::onImportJson()
 {
-    const QString path = QFileDialog::getOpenFileName(
-        this, "Импорт из JSON", "", "JSON (*.json)");
+    const QString path = chooseFile(false, "JSON (*.json)");
     if (path.isEmpty()) return;
 
     if (Exporter::fromJson(path, m_model)) {
-        statusBar()->showMessage("Импортировано: " + path, 3000);
+        statusBar()->showMessage("Импортировано: " + path, Const::STATUS_TIMEOUT_MS);
         qInfo() << "[IMPORT] JSON:" << path;
         refreshStatus();
         refreshStats();
@@ -328,12 +347,11 @@ void MainWindow::onImportJson()
 
 void MainWindow::onExportXml()
 {
-    const QString path = QFileDialog::getSaveFileName(
-        this, "Экспорт в XML", "music-collection.xml", "XML (*.xml)");
+    const QString path = chooseFile(true, "XML (*.xml)");
     if (path.isEmpty()) return;
 
     if (Exporter::toXml(m_model, path)) {
-        statusBar()->showMessage("Экспортировано в XML: " + path, 3000);
+        statusBar()->showMessage("Экспортировано в XML: " + path, Const::STATUS_TIMEOUT_MS);
         qInfo() << "[EXPORT] XML:" << path;
     }
     else {
@@ -341,13 +359,27 @@ void MainWindow::onExportXml()
     }
 }
 
-void MainWindow::onImportAsync()
+void MainWindow::onImportXml()
 {
-    const QString path = QFileDialog::getOpenFileName(
-        this, "Фоновый импорт JSON", "", "JSON (*.json)");
+    const QString path = chooseFile(false, "XML (*.xml)");
     if (path.isEmpty()) return;
 
-    // ЛР15: QThread + moveToThread
+    if (Exporter::fromXml(path, m_model)) {
+        statusBar()->showMessage("Импортировано из XML: " + path, Const::STATUS_TIMEOUT_MS);
+        qInfo() << "[IMPORT] XML:" << path;
+        refreshStatus();
+        refreshStats();
+    }
+    else {
+        QMessageBox::warning(this, "Ошибка", "Не удалось прочитать XML-файл.");
+    }
+}
+
+void MainWindow::onImportAsync()
+{
+    const QString path = chooseFile(false, "JSON (*.json)");
+    if (path.isEmpty()) return;
+
     m_progress->setVisible(true);
     m_progress->setValue(0);
 
@@ -361,7 +393,7 @@ void MainWindow::onImportAsync()
         m_progress->setVisible(false);
         refreshStatus();
         refreshStats();
-        statusBar()->showMessage(QString("Импортировано: %1").arg(count), 3000);
+        statusBar()->showMessage(QString("Импортировано: %1").arg(count), Const::STATUS_TIMEOUT_MS);
         qInfo() << "[IMPORT-ASYNC] импортировано:" << count;
         });
     connect(worker, &ImportWorker::errorOccurred, this, [this](const QString& e) {
@@ -428,7 +460,6 @@ void MainWindow::applyTheme(bool dark)
 
 void MainWindow::onAutoSave()
 {
-    // ЛР3: автосохранение по таймеру
     if (m_model && m_model->rowCount() > 0) {
         const QString path = QStandardPaths::writableLocation(
             QStandardPaths::AppDataLocation) + "/autosave.json";
@@ -465,13 +496,12 @@ void MainWindow::onSendUdp()
     const QString msg = QString("%1 — %2").arg(
         rec.value("artist").toString(), rec.value("title").toString());
     m_udp->sendBroadcast(msg);
-    statusBar()->showMessage("Отправлено по UDP: " + msg, 3000);
+    statusBar()->showMessage("Отправлено по UDP: " + msg, Const::STATUS_TIMEOUT_MS);
     qInfo() << "[UDP] broadcast:" << msg;
 }
 
 void MainWindow::refreshStats()
 {
-    // ЛР6: подсчёт по жанрам для круговой диаграммы
     QMap<QString, int> byGenre;
     for (int r = 0; r < m_model->rowCount(); ++r) {
         const QString genre = m_model->record(r).value("genre").toString();
@@ -488,7 +518,6 @@ void MainWindow::refreshStatus()
 
 void MainWindow::loadSettings()
 {
-    // ЛР14: QSettings
     QSettings s;
     m_darkTheme = s.value("theme/dark", false).toBool();
     applyTheme(m_darkTheme);
