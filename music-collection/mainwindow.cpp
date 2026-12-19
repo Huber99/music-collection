@@ -133,10 +133,12 @@ void MainWindow::setupUi()
 
     m_genreFilter = new QComboBox(central);
     m_genreFilter->addItem("Все жанры", QString());
-    m_genreFilter->addItems({
+    const QStringList genres = {
         "Rock", "Pop", "Jazz", "Classical", "Electronic",
         "Hip-Hop", "Metal", "Folk", "Other"
-        });
+    };
+    for (const QString& g : genres)
+        m_genreFilter->addItem(g, g);
 
     searchRow->addWidget(m_search, 1);
     searchRow->addWidget(m_genreFilter);
